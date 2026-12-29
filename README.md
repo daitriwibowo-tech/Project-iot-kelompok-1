@@ -46,7 +46,7 @@ Project_iot/
 | :--- | :--- | :--- | :--- |
 | **Sensor pH** (PH-4502C) | `VCC` / `GND` / `Po` | `5V` / `GND` / `GPIO 34` | Input analog (`ADC1_CH6`) |
 | **Sensor Turbidity** | `VCC` / `GND` / `OUT` | `5V` / `GND` / `GPIO 35` | Pembagi tegangan: `OUT` → **10kΩ** → `GPIO 35` → **20kΩ** → `GND` |
-| **Sensor Suhu DS18B20** | `VCC` / `GND` / `DATA` | `3V3` / `GND` / `GPIO 4` | Pasang resistor **pull-up 4.7kΩ** antara `GPIO 4` dan `3V3` |
+| **Sensor Suhu DS18B20** | `VCC` / `GND` / `DATA` | `3V3` / `GND` / `GPIO 4` | Pasang **2× resistor 10kΩ secara paralel (~5kΩ)** sebagai pull-up antara `GPIO 4` dan `3V3` |
 | **Ultrasonik HC-SR04** | `VCC` / `GND` / `TRIG` / `ECHO` | `5V` / `GND` / `GPIO 5` / `GPIO 18` | Pembagi tegangan ECHO: `ECHO` → **1kΩ** → `GPIO 18` → **2kΩ** → `GND` |
 | **Servo Pakan** | `SIG` / `VCC` / `GND` | `GPIO 13` / **5V (min. 2A)** / `GND` | Disarankan catu daya 5V terpisah dengan **Common GND** ke ESP32 |
 | **RTC DS3231** (I2C) | `VCC` / `GND` / `SDA` / `SCL` | `3V3` / `GND` / `GPIO 21` / `GPIO 22` | Jika pakai DS1307, ubah `RTC_DS3231` ke `RTC_DS1307` di kode |
