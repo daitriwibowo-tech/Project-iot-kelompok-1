@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor Kolam Nila</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Inter", sans-serif; }
+    body { background: #f4f6f8; color: #1e293b; min-height: 100vh; display: flex; }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: 240px; background: #ffffff; border-right: 1px solid #e2e8f0;
+      padding: 24px 16px; display: flex; flex-direction: column; gap: 6px;
+      position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
+    }
+    .brand { padding: 4px 12px 18px; border-bottom: 1px solid #f1f5f9; margin-bottom: 8px; }
+    .brand h1 { font-size: 18px; font-weight: 700; color: #0f172a; }
+    .brand p { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+      border-radius: 8px; border: none; background: transparent; width: 100%;
+      text-align: left; font-size: 13.5px; font-weight: 500; color: #475569;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+    .nav-item.active { background: #2e5a44; color: #ffffff; font-weight: 600; }
+    .sidebar-footer { margin-top: auto; padding: 12px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .dot-online { background: #16a34a; }
+    .dot-offline { background: #dc2626; }
+
+    /* Main Content */
+    .main { margin-left: 240px; flex: 1; padding: 24px 28px; min-width: 0; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+    .topbar h2 { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .clock-badge { background: #e2e8f0; padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #334155; }
+
+    /* Sections */
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    /* Grids & Cards */
+    .sensors-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); min-width: 0; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .card-title { font-size: 12px; font-weight: 600; color: #64748b; letter-spacing: 0.4px; }
+    .card-value { font-size: 28px; font-weight: 700; color: #0f172a; }
+    .card-value span { font-size: 15px; font-weight: 500; color: #475569; }
+    .card-sub { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+
+    /* Badges */
+    .badge-normal { background: #d1ded5; color: #1b4d32; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+    .badge-warning { background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+    .badge-danger { background: #fee2e2; color: #991b1b; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+
+    /* Charts */
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: #334155; }
+    .chart-header span:last-child { font-size: 11px; color: #64748b; font-weight: 500; }
+    .chart-box { position: relative; height: 200px; width: 100%; }
+    .chart-box-lg { position: relative; height: 260px; width: 100%; }
+
+    /* Controls & Forms */
+    .section-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 4px; }
+    .section-subtitle { font-size: 12px; color: #64748b; margin-bottom: 14px; }
+    .feed-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .feed-input { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; color: #1e293b; background: #fff; }
+    .toggle-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: #1e293b; color: #fff; font-size: 13px; cursor: pointer; }
+    .toggle-btn.off { background: #e2e8f0; color: #94a3b8; }
+    .btn { padding: 9px 16px; border-radius: 7px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #2e5a44; color: #fff; }
+    .btn-primary:hover { background: #244835; }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-dark:hover { background: #334155; }
+    .btn-light { background: #e2e8f0; color: #334155; }
+    .btn-light:hover { background: #cbd5e1; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .toast { font-size: 12.5px; font-weight: 600; color: #1b4d32; margin-top: 10px; min-height: 18px; }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; color: #64748b; font-weight: 600; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; letter-spacing: 0.4px; }
+    td { padding: 11px 8px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+
+    /* Settings Grid */
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+    .form-group input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+
+    /* Filter Bar */
+    .filter-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill { padding: 7px 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; }
+    .pill.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+
+    @media (max-width: 1024px) {
+      .sensors-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-grid { grid-template-columns: 1fr; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .sidebar { position: static; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; border-right: none; border-bottom: 1px solid #e2e8f0; }
+      .brand { border-bottom: none; margin-bottom: 0; padding: 0 8px 0 0; }
+      .brand p, .sidebar-footer { display: none; }
+      .nav-item { width: auto; padding: 8px 12px; font-size: 12.5px; }
+      .main { margin-left: 0; padding: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sidebar 4 Menu -->
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>Kolam Nila</h1>
+      <p>IoT Monitoring &amp; Pakan</p>
+    </div>
+    <button class="nav-item active" onclick="showPage('dashboard', this)">Dashboard</button>
+    <button class="nav-item" onclick="showPage('riwayat', this)">Riwayat</button>
+    <button class="nav-item" onclick="showPage('pakan', this)">Pakan Otomatis</button>
+    <button class="nav-item" onclick="showPage('pengaturan', this)">Pengaturan</button>
+    <div class="sidebar-footer">
+      <div><span id="espDot" class="status-dot dot-offline"></span><strong id="espStatusText">ESP32 Offline</strong></div>
+      <div id="espIpText" style="color:#64748b;margin-top:4px;">IP: -</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h2 id="pageTitle">Dashboard</h2>
+      <div class="topbar-right">
+        <div class="clock-badge" id="rtcClock">RTC --:--:--</div>
+      </div>
+    </div>
+
+    <!-- ==================== MENU 1: DASHBOARD ==================== -->
+    <section id="page-dashboard" class="page-section active">
+      <div class="sensors-grid">
+        <div class="card">
+          <div class="card-top"><span class="card-title">SUHU AIR</span><span id="suhuBadge" class="badge-normal">-</span></div>
+          <div class="card-value" id="suhuVal">-- <span>°C</span></div>
+          <div class="card-sub" id="suhuRange">Batas normal: 25–30 °C</div>
+        </div>
+        <div class="card">
+          <div class="card-top"><span class="card-title">PH AIR</span><span id="phBadge" class="badge-normal">-</span></div>
+          <div class="card-value" id="phVal">--</div>
+          <div class="card-sub" id="phRange">Batas normal: 6,5–8,5</div>
+        </div>
+        <div class="card">
+          <div class="card-top"><span class="card-title">KEKERUHAN</span><span id="turbBadge" class="badge-normal">-</span></div>
+          <div class="card-value" id="turbVal">-- <span>NTU</span></div>
+          <div class="card-sub" id="turbRange">Batas normal: ≤ 100 NTU</div>
+        </div>
+        <div class="card">
+          <div class="card-top"><span class="card-title">SISA PAKAN</span><span id="pakanBadge" class="badge-normal">-</span></div>
+          <div class="card-value" id="pakanVal">--<span>%</span></div>
+          <div class="card-sub" id="lastUpdate">Menunggu data ESP32...</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="chart-header"><span>Suhu Air (Live)</span><span>°C</span></div>
+          <div class="chart-box"><canvas id="dashTempChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="chart-header"><span>pH Air (Live)</span><span>pH</span></div>
+          <div class="chart-box"><canvas id="dashPhChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="chart-header"><span>Kekeruhan (Live)</span><span>NTU</span></div>
+          <div class="chart-box"><canvas id="dashTurbChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div class="section-title">Kontrol Cepat Pakan</div>
+          <div class="section-subtitle" id="dashNextFeed" style="margin-bottom:0;">Jadwal berikutnya: -</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span class="toast" id="dashFeedMsg" style="margin-top:0;"></span>
+          <button class="btn btn-primary" onclick="beriPakanSekarang('dashFeedMsg')">Beri Pakan Sekarang</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MENU 2: RIWAYAT ==================== -->
+    <section id="page-riwayat" class="page-section">
+      <div class="filter-bar">
+        <div class="filter-pills">
+          <button class="pill active" onclick="loadHistory('today', this)">Hari Ini</button>
+          <button class="pill" onclick="loadHistory('7d', this)">7 Hari</button>
+          <button class="pill" onclick="loadHistory('30d', this)">30 Hari</button>
+          <button class="pill" onclick="loadHistory('all', this)">Semua</button>
+        </div>
+        <span id="historyCount" style="font-size:12px;font-weight:600;color:#64748b;">0 data</span>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:10px;">Tabel Riwayat Sensor (10 Data Terakhir · Per Jam)</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>WAKTU</th><th>SUHU (°C)</th><th>PH</th><th>KEKERUHAN (NTU)</th><th>SISA PAKAN (%)</th></tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="5" style="text-align:center;color:#94a3b8;">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MENU 3: PAKAN OTOMATIS ==================== -->
+    <section id="page-pakan" class="page-section">
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title">Jadwal Pakan Otomatis (RTC)</div>
+          <div class="section-subtitle">Perubahan akan otomatis disinkronkan ke ESP32.</div>
+          <div class="feed-row"><span>Pagi</span><div style="display:flex;gap:8px;align-items:center;"><input type="time" id="sched0" class="feed-input" value="07:00" /><button id="act0" class="toggle-btn" onclick="toggleSched(0)">✓</button></div></div>
+          <div class="feed-row"><span>Siang</span><div style="display:flex;gap:8px;align-items:center;"><input type="time" id="sched1" class="feed-input" value="12:00" /><button id="act1" class="toggle-btn" onclick="toggleSched(1)">✓</button></div></div>
+          <div class="feed-row"><span>Sore</span><div style="display:flex;gap:8px;align-items:center;"><input type="time" id="sched2" class="feed-input" value="17:00" /><button id="act2" class="toggle-btn" onclick="toggleSched(2)">✓</button></div></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="beriPakanSekarang('pakanMsg')">Beri Pakan Sekarang</button>
+            <button class="btn btn-dark" onclick="simpanJadwal()">Simpan Jadwal</button>
+          </div>
+          <div class="toast" id="pakanMsg"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Log Pemberian Pakan</div>
+          <div class="section-subtitle">10 riwayat terakhir dari database MySQL</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>WAKTU</th><th>SUMBER</th><th>HASIL</th></tr></thead>
+              <tbody id="feedLogBody">
+                <tr><td colspan="3" style="text-align:center;color:#94a3b8;">Belum ada riwayat</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MENU 4: PENGATURAN ==================== -->
+    <section id="page-pengaturan" class="page-section">
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title">Batas Ambang Normal &amp; Servo</div>
+          <div class="section-subtitle">Menentukan warna badge status dan durasi buka servo</div>
+          <div class="form-grid">
+            <div class="form-group"><label>Suhu Min (°C)</label><input type="number" step="0.1" id="setSuhuMin" value="25.0" /></div>
+            <div class="form-group"><label>Suhu Maks (°C)</label><input type="number" step="0.1" id="setSuhuMax" value="30.0" /></div>
+            <div class="form-group"><label>pH Min</label><input type="number" step="0.1" id="setPhMin" value="6.5" /></div>
+            <div class="form-group"><label>pH Maks</label><input type="number" step="0.1" id="setPhMax" value="8.5" /></div>
+            <div class="form-group"><label>Kekeruhan Maks (NTU)</label><input type="number" step="1" id="setNtuMax" value="100" /></div>
+            <div class="form-group"><label>Durasi Buka Servo (detik)</label><input type="number" step="1" min="1" max="15" id="setDurasiServo" value="3" /></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-dark" onclick="simpanPengaturan()">Simpan Pengaturan</button>
+          </div>
+          <div class="toast" id="setMsg"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Status Perangkat &amp; RTC</div>
+          <div class="section-subtitle">Informasi koneksi ESP32 dan sinkronisasi waktu</div>
+          <p style="font-size:13px;margin-bottom:8px;"><strong>Status ESP32:</strong> <span id="devStatus">-</span></p>
+          <p style="font-size:13px;margin-bottom:8px;"><strong>IP ESP32:</strong> <span id="devIp">-</span></p>
+          <p style="font-size:13px;margin-bottom:8px;"><strong>Terakhir Kirim Data:</strong> <span id="devLastSeen">-</span></p>
+          <p style="font-size:13px;margin-bottom:14px;"><strong>Waktu RTC ESP32:</strong> <span id="devRtc">-</span></p>
+          <button class="btn btn-primary" onclick="sinkronRTC()">Sinkronkan Jam RTC dengan Server</button>
+          <div class="toast" id="rtcMsg"></div>
+          <div style="margin-top:16px;padding:12px;background:#f8fafc;border-radius:8px;font-size:12px;color:#475569;line-height:1.6;">
+            <strong>Kalibrasi Cepat via Serial Monitor (115200 baud):</strong><br />
+            • Ketik <code>c</code> di air PAM/pH 7 → simpan kalibrasi pH.<br />
+            • Ketik <code>k</code> di air jernih → simpan kalibrasi 0 NTU.<br />
+            • Ketik <code>p</code> → tes buka servo manual.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const pageTitles = {
+      dashboard: "Dashboard",
+      riwayat: "Riwayat Sensor",
+      pakan: "Pakan Otomatis",
+      pengaturan: "Pengaturan & Perangkat"
+    };
+    let currentRange = "today";
+    let schedLoaded = false;
+    let settingsLoaded = false;
+
+    function showPage(name, btn) {
+      document.querySelectorAll(".page-section").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+      document.getElementById("page-" + name).classList.add("active");
+      if (btn) btn.classList.add("active");
+      document.getElementById("pageTitle").textContent = pageTitles[name] || "Dashboard";
+      if (name === "riwayat") loadHistory(currentRange);
+      if (name === "pakan") loadFeedLogs();
+    }
+
+    const commonChartOpts = {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: "#94a3b8", maxTicksLimit: 6 } },
+        y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 10 }, color: "#94a3b8" } }
+      }
+    };
+
+    function makeLineChart(canvasId, color) {
+      return new Chart(document.getElementById(canvasId), {
+        type: "line",
+        data: { labels: [], datasets: [{ data: [], borderColor: color, backgroundColor: color + "18", borderWidth: 2, pointRadius: 2, fill: true, tension: 0.3 }] },
+        options: commonChartOpts
+      });
+    }
+
+    const dashTempChart = makeLineChart("dashTempChart", "#2563eb");
+    const dashPhChart = makeLineChart("dashPhChart", "#16a34a");
+    const dashTurbChart = makeLineChart("dashTurbChart", "#d97706");
+
+    function setBadge(id, text, cls) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = cls;
+    }
+
+    async function refreshLatest() {
+      try {
+        const res = await fetch("/api/latest", { cache: "no-store" });
+        const d = await res.json();
+        const s = d.settings || {};
+        const suhuMin = parseFloat(s.suhu_min || 25);
+        const suhuMax = parseFloat(s.suhu_max || 30);
+        const phMin = parseFloat(s.ph_min || 6.5);
+        const phMax = parseFloat(s.ph_max || 8.5);
+        const ntuMax = parseFloat(s.ntu_max || 100);
+
+        // Status ESP32 & RTC
+        document.getElementById("rtcClock").textContent = "RTC " + (s.rtc_time || d.server_time);
+        const dot = document.getElementById("espDot");
+        dot.className = "status-dot " + (d.online ? "dot-online" : "dot-offline");
+        document.getElementById("espStatusText").textContent = d.online ? "ESP32 Online" : "ESP32 Offline";
+        document.getElementById("espIpText").textContent = "IP: " + (s.esp32_ip || "-");
+        document.getElementById("devStatus").textContent = d.online ? "Online" : "Offline";
+        document.getElementById("devIp").textContent = s.esp32_ip || "-";
+        document.getElementById("devLastSeen").textContent = s.esp32_last_seen || "-";
+        document.getElementById("devRtc").textContent = s.rtc_time || "-";
+
+        document.getElementById("suhuRange").textContent = `Batas normal: ${suhuMin}–${suhuMax} °C`;
+        document.getElementById("phRange").textContent = `Batas normal: ${phMin}–${phMax}`;
+        document.getElementById("turbRange").textContent = `Batas normal: ≤ ${ntuMax} NTU`;
+
+        if (d.latest) {
+          const L = d.latest;
+          document.getElementById("suhuVal").innerHTML = `${L.suhu.toFixed(1).replace(".", ",")} <span>°C</span>`;
+          document.getElementById("phVal").textContent = L.ph.toFixed(1).replace(".", ",");
+          document.getElementById("turbVal").innerHTML = `${Math.round(L.kekeruhan)} <span>NTU</span>`;
+          document.getElementById("pakanVal").innerHTML = `${Math.round(L.sisa_pakan)}<span>%</span>`;
+          document.getElementById("lastUpdate").textContent = "Update: " + L.waktu;
+
+          if (L.suhu < suhuMin) setBadge("suhuBadge", "Dingin", "badge-warning");
+          else if (L.suhu > suhuMax) setBadge("suhuBadge", "Panas", "badge-danger");
+          else setBadge("suhuBadge", "Normal", "badge-normal");
+
+          if (L.ph < phMin) setBadge("phBadge", "Asam", "badge-danger");
+          else if (L.ph > phMax) setBadge("phBadge", "Basa", "badge-danger");
+          else setBadge("phBadge", "Normal", "badge-normal");
+
+          if (L.kekeruhan < 25) setBadge("turbBadge", "Jernih", "badge-normal");
+          else if (L.kekeruhan < ntuMax) setBadge("turbBadge", "Agak Keruh", "badge-warning");
+          else setBadge("turbBadge", "Keruh", "badge-danger");
+
+          if (L.sisa_pakan <= 0.5) setBadge("pakanBadge", "Habis", "badge-danger");
+          else if (L.sisa_pakan <= 10) setBadge("pakanBadge", "Kritis", "badge-danger");
+          else if (L.sisa_pakan <= 30) setBadge("pakanBadge", "Menipis", "badge-warning");
+          else setBadge("pakanBadge", "Normal", "badge-normal");
+        }
+
+        // Update mini charts
+        if (d.chart) {
+          dashTempChart.data.labels = d.chart.labels;
+          dashTempChart.data.datasets[0].data = d.chart.suhu;
+          dashTempChart.update("none");
+          dashPhChart.data.labels = d.chart.labels;
+          dashPhChart.data.datasets[0].data = d.chart.ph;
+          dashPhChart.update("none");
+          dashTurbChart.data.labels = d.chart.labels;
+          dashTurbChart.data.datasets[0].data = d.chart.kekeruhan;
+          dashTurbChart.update("none");
+        }
+
+        // Jadwal berikutnya
+        if (d.schedules) {
+          const aktif = d.schedules.filter(x => x.aktif).map(x => `${x.nama} (${x.jam})`);
+          document.getElementById("dashNextFeed").textContent = aktif.length ? "Jadwal aktif: " + aktif.join(" · ") : "Semua jadwal nonaktif";
+          if (!schedLoaded) {
+            d.schedules.forEach(item => {
+              const inp = document.getElementById("sched" + item.id);
+              const btn = document.getElementById("act" + item.id);
+              if (inp) inp.value = item.jam;
+              if (btn) {
+                btn.classList.toggle("off", !item.aktif);
+                btn.textContent = item.aktif ? "✓" : "✕";
+              }
+            });
+            schedLoaded = true;
+          }
+        }
+
+        if (!settingsLoaded && s.suhu_min) {
+          document.getElementById("setSuhuMin").value = s.suhu_min;
+          document.getElementById("setSuhuMax").value = s.suhu_max;
+          document.getElementById("setPhMin").value = s.ph_min;
+          document.getElementById("setPhMax").value = s.ph_max;
+          document.getElementById("setNtuMax").value = s.ntu_max;
+          document.getElementById("setDurasiServo").value = s.durasi_servo_detik || 3;
+          settingsLoaded = true;
+        }
+      } catch (e) {}
+    }
+
+    async function loadHistory(range, pillBtn) {
+      currentRange = range;
+      if (pillBtn) {
+        document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+        pillBtn.classList.add("active");
+      }
+      const res = await fetch("/api/history?range=" + range);
+      const d = await res.json();
+      const items = d.items || [];
+      document.getElementById("historyCount").textContent = items.length + " data";
+
+      const tbody = document.getElementById("historyTableBody");
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada data pada rentang ini</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.slice(0, 10).map(x =>
+        `<tr><td>${x.waktu}</td><td>${x.suhu.toFixed(1)}</td><td>${x.ph.toFixed(1)}</td><td>${Math.round(x.kekeruhan)}</td><td>${Math.round(x.sisa_pakan)}%</td></tr>`
+      ).join("");
+    }
+
+    async function loadFeedLogs() {
+      const res = await fetch("/api/feed_logs");
+      const d = await res.json();
+      const tbody = document.getElementById("feedLogBody");
+      if (!d.logs || !d.logs.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Belum ada riwayat</td></tr>';
+        return;
+      }
+      tbody.innerHTML = d.logs.map(x =>
+        `<tr><td>${x.waktu}</td><td>${x.sumber}</td><td><span class="badge-normal">${x.hasil}</span></td></tr>`
+      ).join("");
+    }
+
+    function toggleSched(i) {
+      const btn = document.getElementById("act" + i);
+      btn.classList.toggle("off");
+      btn.textContent = btn.classList.contains("off") ? "✕" : "✓";
+    }
+
+    async function simpanJadwal() {
+      const schedules = [0, 1, 2].map(i => ({
+        id: i,
+        jam: document.getElementById("sched" + i).value || "07:00",
+        aktif: !document.getElementById("act" + i).classList.contains("off")
+      }));
+      const res = await fetch("/api/schedule", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schedules })
+      });
+      const d = await res.json();
+      document.getElementById("pakanMsg").textContent = d.message || "Tersimpan!";
+    }
+
+    async function beriPakanSekarang(msgId) {
+      const el = document.getElementById(msgId);
+      el.textContent = "Mengirim perintah...";
+      const res = await fetch("/api/feed_now", { method: "POST" });
+      const d = await res.json();
+      el.textContent = d.message || "Perintah terkirim!";
+      setTimeout(loadFeedLogs, 4000);
+    }
+
+    async function simpanPengaturan() {
+      const payload = {
+        suhu_min: document.getElementById("setSuhuMin").value,
+        suhu_max: document.getElementById("setSuhuMax").value,
+        ph_min: document.getElementById("setPhMin").value,
+        ph_max: document.getElementById("setPhMax").value,
+        ntu_max: document.getElementById("setNtuMax").value,
+        durasi_servo_detik: document.getElementById("setDurasiServo").value
+      };
+      const res = await fetch("/api/settings", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const d = await res.json();
+      document.getElementById("setMsg").textContent = d.message || "Pengaturan tersimpan!";
+    }
+
+    async function sinkronRTC() {
+      const res = await fetch("/api/sync_rtc", { method: "POST" });
+      const d = await res.json();
+      document.getElementById("rtcMsg").textContent = d.message || "Sinkronisasi dijadwalkan!";
+    }
+
+    refreshLatest();
+    loadFeedLogs();
+    setInterval(refreshLatest, 2000);
+    setInterval(loadFeedLogs, 5000);
+  </script>
+</body>
+</html>
